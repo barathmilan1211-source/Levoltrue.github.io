@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Levoltrue App</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        body {
+            background-color: #0d0f12;
+            color: #ffffff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .app-card {
+            width: 100%;
+            max-width: 380px;
+            background: #181b20;
+            border-radius: 28px;
+            padding: 24px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+            border: 1px solid #2a2e35;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        .user-tag {
+            background: #252930;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            color: #8a8f99;
+        }
+
+        .balance-section {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .balance-label {
+            font-size: 0.9rem;
+            color: #8a8f99;
+            margin-bottom: 6px;
+        }
+
+        .balance-amount {
+            font-size: 2.8rem;
+            font-weight: 700;
+            color: #0075ff;
+        }
+
+        .virtual-card {
+            background: linear-gradient(135deg, #0075ff 0%, #00d2ff 100%);
+            border-radius: 18px;
+            padding: 20px;
+            height: 180px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            margin-bottom: 24px;
+            box-shadow: 0 10px 20px rgba(0, 117, 255, 0.3);
+        }
+
+        .card-chip {
+            width: 40px;
+            height: 30px;
+            background: #e0b034;
+            border-radius: 6px;
+        }
+
+        .card-number {
+            font-size: 1.1rem;
+            letter-spacing: 2px;
+            font-weight: 600;
+        }
+
+        .card-footer {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+        }
+
+        .actions {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 14px;
+            border: none;
+            border-radius: 14px;
+            font-weight: 600;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+
+        .btn:active {
+            transform: scale(0.97);
+        }
+
+        .btn-primary {
+            background: #0075ff;
+            color: #ffffff;
+        }
+
+        .btn-secondary {
+            background: #252930;
+            color: #ffffff;
+        }
+
+        .status-box {
+            background: #252930;
+            border-radius: 12px;
+            padding: 12px;
+            text-align: center;
+            font-size: 0.85rem;
+            color: #8a8f99;
+            min-height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-card">
+    <div class="header">
+        <span style="font-weight:bold; font-size: 1.2rem;">Levoltrue</span>
+        <span class="user-tag" id="user-id">ID: ...</span>
+    </div>
+
+    <div class="balance-section">
+        <div class="balance-label">Egyenleg</div>
+        <div class="balance-amount" id="balance-display">10 000 FT</div>
+    </div>
+
+    <div class="virtual-card">
+        <div class="card-chip"></div>
+        <div class="card-number">•••• •••• •••• 4242</div>
+        <div class="card-footer">
+            <span>MILÁN</span>
+            <span>NFC AKTÍV</span>
+        </div>
+    </div>
+
+    <div class="actions">
+        <button class="btn btn-primary" onclick="startNFCSend()">KÜLDÉS (NFC)</button>
+        <button class="btn btn-secondary" onclick="startNFCReceive()">FOGADÁS (NFC)</button>
+    </div>
+
+    <div class="status-box" id="status-text">
+        Koppints az egyik gombra az NFC elindításához.
+    </div>
+</div>
+
+<script>
+    let balance = 10000;
+    const myId = "USR-" + Math.floor(1000 + Math.random() * 9000);
+    document.getElementById("user-id").innerText = myId;
+
+    function updateDisplay() {
+        document.getElementById("balance-display").innerText = balance.toLocaleString() + " FT";
+    }
+
+    async function startNFCSend() {
+        const statusBox = document.getElementById("status-text");
+
+        if (!('NDEFReader' in window)) {
+            statusBox.innerText = "A Web NFC nem támogatott ebben a böngészőben! Használj Android Chrome-ot.";
+            return;
+        }
+
+        const amountStr = prompt("Mennyi virtuális pénzt szeretnél küldeni?", "500");
+        const amount = parseInt(amountStr, 10);
+
+        if (isNaN(amount) || amount <= 0) {
+            statusBox.innerText = "Érvénytelen összeget adtál meg!";
+            return;
+        }
+
+        if (amount > balance) {
+            statusBox.innerText = "Nincs elegendő egyenleged!";
+            return;
+        }
+
+        try {
+            const ndef = new NDEFReader();
+            statusBox.innerText = "Érintsd a másik telefonhoz vagy NFC kártyához a küldéshez...";
+            
+            const payData = JSON.stringify({ type: "LEVOLTRUE_PAY", amount: amount, sender: myId });
+            
+            await ndef.write({
+                records: [{ recordType: "text", data: payData }]
+            });
+
+            balance -= amount;
+            updateDisplay();
+            statusBox.innerText = `Sikeres küldés: ${amount} FT!`;
+        } catch (error) {
+            statusBox.innerText = "Hiba történt az NFC írás során: " + error;
+        }
+    }
+
+    async function startNFCReceive() {
+        const statusBox = document.getElementById("status-text");
+
+        if (!('NDEFReader' in window)) {
+            statusBox.innerText = "A Web NFC nem támogatott ebben a böngészőben! Használj Android Chrome-ot.";
+            return;
+        }
+
+        try {
+            const ndef = new NDEFReader();
+            await ndef.scan();
+            statusBox.innerText = "NFC olvasó aktív. Érintsd a másik telefont ide...";
+
+            ndef.addEventListener("reading", ({ message }) => {
+                for (const record of message.records) {
+                    const textDecoder = new TextDecoder(record.encoding);
+                    const rawData = textDecoder.decode(record.data);
+
+                    try {
+                        const parsedData = JSON.parse(rawData);
+                        if (parsedData.type === "LEVOLTRUE_PAY") {
+                            balance += parsedData.amount;
+                            updateDisplay();
+                            statusBox.innerText = `Sikeresen fogadva: ${parsedData.amount} FT tőle: ${parsedData.sender}!`;
+                        }
+                    } catch (e) {
+                        statusBox.innerText = "Nem érvényes Levoltrue tranzakció érkezett.";
+                    }
+                }
+            });
+        } catch (error) {
+            statusBox.innerText = "Hiba az NFC olvasásnál: " + error;
+        }
+    }
+</script>
+
+</body>
+</html>
